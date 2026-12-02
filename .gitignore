@@ -1,0 +1,25 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.swp
+
+# Java / Maven
+target/
+*.class
+*.log
+
+# Node.js
+node_modules/
+dist/
+build/
+.pnpm-store/
+npm-debug.log*
+yarn-error.log*
+
+# Local environment files
+.env
+.env.*
+!.env.example
