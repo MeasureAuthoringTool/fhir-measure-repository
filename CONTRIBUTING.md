@@ -24,8 +24,9 @@ registered, approved users.
 1. Branch from `main` and keep changes focused. Start every commit message
    with the related Jira ticket key, followed by a colon and a space:
    `MAT-10787: initial commit setting up project structure and documentation`.
-2. Run the affected components' documented checks and update any documentation
-   affected by the change.
+2. Follow the [unit testing guide](docs/testing.md) when writing or editing unit
+   tests. Run the affected components' documented checks and update any
+   documentation affected by the change.
 3. Open a pull request against `main`. Link the existing CMS Jira development
    ticket and describe how you validated the change.
 
