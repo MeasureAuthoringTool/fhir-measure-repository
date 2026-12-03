@@ -1,5 +1,9 @@
 # Unit testing guide
 
+Name every unit test method in lower camelCase and describe the behavior under
+test. Include the relevant condition or expected outcome, as in
+`addsItemToEmptyCart`, rather than using a generic name like `testAdd`.
+
 Structure each unit test into three sections. Label them with comments using
 the language's comment syntax:
 
@@ -25,3 +29,11 @@ void addsItemToEmptyCart() {
     assertThat(cart.items(), contains(item));
 }
 ```
+
+## MVC tests
+
+Every MVC test must include a standalone assertion to pass quality gates.
+`MockMvc` checks such as `andExpect(...)` are useful, but they do not count
+on their own. Keep those checks and use a matcher such as Hamcrest's
+`assertThat(...)` to assert a meaningful result, such as a field in the
+deserialized response body.
