@@ -1,7 +1,7 @@
 ## FMR PR
 
 Jira Ticket:
-<!-- Link the existing CMS Jira development ticket (for example, https://jira.cms.gov/browse/MAT-10515). -->
+[MAT-0000](https://jira.cms.gov/browse/MAT-0000)
 
 (Optional) Related Tickets:
 <!-- Link any related Jira tickets. Report application issues through the MADiE support tracker linked in CONTRIBUTING.md. -->
