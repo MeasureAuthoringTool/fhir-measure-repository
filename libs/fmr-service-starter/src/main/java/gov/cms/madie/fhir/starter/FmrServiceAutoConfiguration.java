@@ -45,143 +45,165 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.ObjectMapper;
 
-@AutoConfiguration(before = {
-        ServletWebSecurityAutoConfiguration.class,
-        OAuth2ResourceServerAutoConfiguration.class,
-        ErrorMvcAutoConfiguration.class
-})
+@AutoConfiguration(
+    before = {
+      ServletWebSecurityAutoConfiguration.class,
+      OAuth2ResourceServerAutoConfiguration.class,
+      ErrorMvcAutoConfiguration.class
+    })
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @EnableConfigurationProperties(FmrServiceProperties.class)
 public class FmrServiceAutoConfiguration {
-    private static final Logger LOG = LoggerFactory.getLogger(FmrServiceAutoConfiguration.class);
+  private static final Logger LOG = LoggerFactory.getLogger(FmrServiceAutoConfiguration.class);
 
-    @Bean
-    FilterRegistrationBean<CorrelationIdFilter> fmrCorrelationIdFilter() {
-        FilterRegistrationBean<CorrelationIdFilter> registration =
-                new FilterRegistrationBean<>(new CorrelationIdFilter());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
-        registration.setAsyncSupported(true);
-        registration.setDispatcherTypes(EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
-        return registration;
-    }
+  @Bean
+  FilterRegistrationBean<CorrelationIdFilter> fmrCorrelationIdFilter() {
+    FilterRegistrationBean<CorrelationIdFilter> registration =
+        new FilterRegistrationBean<>(new CorrelationIdFilter());
+    registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+    registration.setAsyncSupported(true);
+    registration.setDispatcherTypes(
+        EnumSet.of(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR));
+    return registration;
+  }
 
-    @Bean
-    RestClientCustomizer fmrRestClientCustomizer() {
-        return builder -> builder.requestInterceptor(new CorrelationIdInterceptor());
-    }
+  @Bean
+  RestClientCustomizer fmrRestClientCustomizer() {
+    return builder -> builder.requestInterceptor(new CorrelationIdInterceptor());
+  }
 
-    @Bean
-    RestTemplateCustomizer fmrRestTemplateCustomizer() {
-        return template -> template.getInterceptors().add(new CorrelationIdInterceptor());
-    }
+  @Bean
+  RestTemplateCustomizer fmrRestTemplateCustomizer() {
+    return template -> template.getInterceptors().add(new CorrelationIdInterceptor());
+  }
 
-    @Bean
-    @ConditionalOnMissingBean(TaskDecorator.class)
-    TaskDecorator fmrTaskDecorator() {
-        return task -> {
-            var context = MDC.getCopyOfContextMap();
-            return () -> {
-                var previous = MDC.getCopyOfContextMap();
-                try {
-                    if (context == null) {
-                        MDC.clear();
-                    } else {
-                        MDC.setContextMap(context);
-                    }
-                    task.run();
-                } finally {
-                    if (previous == null) {
-                        MDC.clear();
-                    } else {
-                        MDC.setContextMap(previous);
-                    }
-                }
-            };
-        };
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    FmrErrorResponses fmrErrorResponses(FmrServiceProperties properties, ObjectMapper mapper) {
-        return new FmrErrorResponses(properties, mapper);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean
-    FmrExceptionHandler fmrExceptionHandler(FmrErrorResponses errors) {
-        return new FmrExceptionHandler(errors);
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(org.springframework.boot.webmvc.error.ErrorController.class)
-    FmrErrorController fmrErrorController(FmrErrorResponses errors) {
-        return new FmrErrorController(errors);
-    }
-
-    @Bean
-    LocalKeyGuard fmrLocalKeyGuard(FmrServiceProperties properties, Environment environment) {
-        if (properties.localJwtSecret() != null
-                && !Arrays.equals(environment.getActiveProfiles(), new String[] {"local"})) {
-            throw new IllegalStateException("fmr.service.local-jwt-secret requires local as the only active profile");
+  @Bean
+  @ConditionalOnMissingBean(TaskDecorator.class)
+  TaskDecorator fmrTaskDecorator() {
+    return task -> {
+      var context = MDC.getCopyOfContextMap();
+      return () -> {
+        var previous = MDC.getCopyOfContextMap();
+        try {
+          if (context == null) {
+            MDC.clear();
+          } else {
+            MDC.setContextMap(context);
+          }
+          task.run();
+        } finally {
+          if (previous == null) {
+            MDC.clear();
+          } else {
+            MDC.setContextMap(previous);
+          }
         }
-        return new LocalKeyGuard();
-    }
+      };
+    };
+  }
 
-    @Bean
-    @ConditionalOnMissingBean
-    JwtDecoder fmrJwtDecoder(FmrServiceProperties properties, LocalKeyGuard guard) {
-        if (properties.localJwtSecret() == null) {
-            LOG.warn("Principal-token verifier is not configured; protected requests will be rejected");
-            return token -> {
-                throw new BadJwtException("Principal-token verification is not configured");
-            };
-        }
-        byte[] key = properties.localJwtSecret().getBytes(StandardCharsets.UTF_8);
-        if (key.length < 32) {
-            throw new IllegalArgumentException("fmr.service.local-jwt-secret must contain at least 32 UTF-8 bytes");
-        }
-        LOG.warn("Local development principal-token verification enabled; not for deployed environments");
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
-                .macAlgorithm(MacAlgorithm.HS256).build();
-        OAuth2TokenValidator<Jwt> requiredClaims = jwt ->
-                jwt.getExpiresAt() != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()
-                        ? OAuth2TokenValidatorResult.success()
-                        : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer("fmr-local"),
-                new JwtClaimValidator<>(JwtClaimNames.AUD,
-                        (List<String> audience) -> audience != null && audience.contains("fmr-services")),
-                requiredClaims));
-        return decoder;
-    }
+  @Bean
+  @ConditionalOnMissingBean
+  FmrErrorResponses fmrErrorResponses(FmrServiceProperties properties, ObjectMapper mapper) {
+    return new FmrErrorResponses(properties, mapper);
+  }
 
-    @Bean
-    @ConditionalOnMissingBean(SecurityFilterChain.class)
-    SecurityFilterChain fmrSecurityFilterChain(HttpSecurity http, FmrErrorResponses errors) throws Exception {
-        AuthenticationEntryPoint unauthorized = (request, response, exception) -> {
-            LOG.warn("Principal-token authentication rejected");
-            response.setHeader("WWW-Authenticate", "Bearer");
-            errors.write(request, response, HttpStatus.UNAUTHORIZED);
+  @Bean
+  @ConditionalOnMissingBean
+  FmrExceptionHandler fmrExceptionHandler(FmrErrorResponses errors) {
+    return new FmrExceptionHandler(errors);
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(org.springframework.boot.webmvc.error.ErrorController.class)
+  FmrErrorController fmrErrorController(FmrErrorResponses errors) {
+    return new FmrErrorController(errors);
+  }
+
+  @Bean
+  LocalKeyGuard fmrLocalKeyGuard(FmrServiceProperties properties, Environment environment) {
+    if (properties.localJwtSecret() != null
+        && !Arrays.equals(environment.getActiveProfiles(), new String[] {"local"})) {
+      throw new IllegalStateException(
+          "fmr.service.local-jwt-secret requires local as the only active profile");
+    }
+    return new LocalKeyGuard();
+  }
+
+  @Bean
+  @ConditionalOnMissingBean
+  JwtDecoder fmrJwtDecoder(FmrServiceProperties properties, LocalKeyGuard guard) {
+    if (properties.localJwtSecret() == null) {
+      LOG.warn("Principal-token verifier is not configured; protected requests will be rejected");
+      return token -> {
+        throw new BadJwtException("Principal-token verification is not configured");
+      };
+    }
+    byte[] key = properties.localJwtSecret().getBytes(StandardCharsets.UTF_8);
+    if (key.length < 32) {
+      throw new IllegalArgumentException(
+          "fmr.service.local-jwt-secret must contain at least 32 UTF-8 bytes");
+    }
+    LOG.warn(
+        "Local development principal-token verification enabled; not for deployed environments");
+    NimbusJwtDecoder decoder =
+        NimbusJwtDecoder.withSecretKey(new SecretKeySpec(key, "HmacSHA256"))
+            .macAlgorithm(MacAlgorithm.HS256)
+            .build();
+    OAuth2TokenValidator<Jwt> requiredClaims =
+        jwt ->
+            jwt.getExpiresAt() != null && jwt.getSubject() != null && !jwt.getSubject().isBlank()
+                ? OAuth2TokenValidatorResult.success()
+                : OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token"));
+    decoder.setJwtValidator(
+        new DelegatingOAuth2TokenValidator<>(
+            JwtValidators.createDefaultWithIssuer("fmr-local"),
+            new JwtClaimValidator<>(
+                JwtClaimNames.AUD,
+                (List<String> audience) -> audience != null && audience.contains("fmr-services")),
+            requiredClaims));
+    return decoder;
+  }
+
+  @Bean
+  @ConditionalOnMissingBean(SecurityFilterChain.class)
+  SecurityFilterChain fmrSecurityFilterChain(HttpSecurity http, FmrErrorResponses errors)
+      throws Exception {
+    AuthenticationEntryPoint unauthorized =
+        (request, response, exception) -> {
+          LOG.warn("Principal-token authentication rejected");
+          response.setHeader("WWW-Authenticate", "Bearer");
+          errors.write(request, response, HttpStatus.UNAUTHORIZED);
         };
-        AccessDeniedHandler forbidden = (request, response, exception) -> {
-            LOG.warn("Principal-token authorization rejected");
-            errors.write(request, response, HttpStatus.FORBIDDEN);
+    AccessDeniedHandler forbidden =
+        (request, response, exception) -> {
+          LOG.warn("Principal-token authorization rejected");
+          errors.write(request, response, HttpStatus.FORBIDDEN);
         };
-        return http
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .requestCache(cache -> cache.disable())
-                .authorizeHttpRequests(authorize -> authorize
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(EndpointRequest.to(HealthEndpoint.class)).permitAll()
-                        .anyRequest().authenticated())
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-                .oauth2ResourceServer(resource -> resource
-                        .jwt(jwt -> {})
-                        .authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-                .build();
-    }
+    return http.csrf(csrf -> csrf.disable())
+        .sessionManagement(
+            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .requestCache(cache -> cache.disable())
+        .authorizeHttpRequests(
+            authorize ->
+                authorize
+                    .dispatcherTypeMatchers(DispatcherType.ERROR)
+                    .permitAll()
+                    .requestMatchers(EndpointRequest.to(HealthEndpoint.class))
+                    .permitAll()
+                    .anyRequest()
+                    .authenticated())
+        .exceptionHandling(
+            exceptions ->
+                exceptions.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
+        .oauth2ResourceServer(
+            resource ->
+                resource
+                    .jwt(jwt -> {})
+                    .authenticationEntryPoint(unauthorized)
+                    .accessDeniedHandler(forbidden))
+        .build();
+  }
 
-    static final class LocalKeyGuard {}
+  static final class LocalKeyGuard {}
 }

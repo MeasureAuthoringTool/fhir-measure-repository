@@ -26,3 +26,14 @@ depend on `gov.cms.madie.fhir:fmr-service-starter`. Shared libraries remain
 ordinary JARs without the executable packaging plugin. The root parent sets
 the Java 21 release target and inherits Spring Boot's managed dependencies,
 compiler settings, and JUnit Platform test configuration.
+
+## Java formatting
+
+The parent POM configures Spotify's `fmt-maven-plugin` for all modules using
+Google style, with import sorting disabled. `./mvnw verify` checks formatting
+without changing files.
+
+```sh
+./mvnw fmt:format
+./mvnw fmt:check
+```

@@ -10,15 +10,15 @@ import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootApplication
 public class StarterSampleApplication {
-    public static void main(String[] args) {
-        SpringApplication.run(StarterSampleApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(StarterSampleApplication.class, args);
+  }
 
-    @RestController
-    static class PrincipalController {
-        @GetMapping("/api/principal")
-        Map<String, String> principal(@AuthenticationPrincipal Jwt principal) {
-            return Map.of("subject", principal.getSubject());
-        }
+  @RestController
+  static class PrincipalController {
+    @GetMapping("/api/principal")
+    Map<String, String> principal(@AuthenticationPrincipal Jwt principal) {
+      return Map.of("subject", principal.getSubject());
     }
+  }
 }

@@ -16,41 +16,49 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 @RestControllerAdvice
 public class FmrExceptionHandler extends ResponseEntityExceptionHandler {
-    private static final Logger LOG = LoggerFactory.getLogger(FmrExceptionHandler.class);
-    private final FmrErrorResponses errors;
+  private static final Logger LOG = LoggerFactory.getLogger(FmrExceptionHandler.class);
+  private final FmrErrorResponses errors;
 
-    public FmrExceptionHandler(FmrErrorResponses errors) {
-        this.errors = errors;
-    }
+  public FmrExceptionHandler(FmrErrorResponses errors) {
+    this.errors = errors;
+  }
 
-    @Override
-    protected ResponseEntity<Object> handleExceptionInternal(
-            Exception exception, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        logFailure(exception, status);
-        ResponseEntity<Object> result = errors.response(((ServletWebRequest) request).getRequest(), status);
-        HttpHeaders responseHeaders = new HttpHeaders();
-        responseHeaders.putAll(headers);
-        responseHeaders.setContentType(result.getHeaders().getContentType());
-        return new ResponseEntity<>(result.getBody(), responseHeaders, status);
-    }
+  @Override
+  protected ResponseEntity<Object> handleExceptionInternal(
+      Exception exception,
+      Object body,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    logFailure(exception, status);
+    ResponseEntity<Object> result =
+        errors.response(((ServletWebRequest) request).getRequest(), status);
+    HttpHeaders responseHeaders = new HttpHeaders();
+    responseHeaders.putAll(headers);
+    responseHeaders.setContentType(result.getHeaders().getContentType());
+    return new ResponseEntity<>(result.getBody(), responseHeaders, status);
+  }
 
-    @ExceptionHandler(AccessDeniedException.class)
-    ResponseEntity<Object> accessDenied(AccessDeniedException exception, HttpServletRequest request) {
-        logFailure(exception, HttpStatus.FORBIDDEN);
-        return errors.response(request, HttpStatus.FORBIDDEN);
-    }
+  @ExceptionHandler(AccessDeniedException.class)
+  ResponseEntity<Object> accessDenied(AccessDeniedException exception, HttpServletRequest request) {
+    logFailure(exception, HttpStatus.FORBIDDEN);
+    return errors.response(request, HttpStatus.FORBIDDEN);
+  }
 
-    @ExceptionHandler(Exception.class)
-    ResponseEntity<Object> unexpectedFailure(Exception exception, HttpServletRequest request) {
-        logFailure(exception, HttpStatus.INTERNAL_SERVER_ERROR);
-        return errors.response(request, HttpStatus.INTERNAL_SERVER_ERROR);
-    }
+  @ExceptionHandler(Exception.class)
+  ResponseEntity<Object> unexpectedFailure(Exception exception, HttpServletRequest request) {
+    logFailure(exception, HttpStatus.INTERNAL_SERVER_ERROR);
+    return errors.response(request, HttpStatus.INTERNAL_SERVER_ERROR);
+  }
 
-    private void logFailure(Exception exception, HttpStatusCode status) {
-        if (status.is5xxServerError()) {
-            LOG.error("Request failed with status {}", status.value(), exception);
-        } else {
-            LOG.warn("Request rejected with status {} ({})", status.value(), exception.getClass().getSimpleName());
-        }
+  private void logFailure(Exception exception, HttpStatusCode status) {
+    if (status.is5xxServerError()) {
+      LOG.error("Request failed with status {}", status.value(), exception);
+    } else {
+      LOG.warn(
+          "Request rejected with status {} ({})",
+          status.value(),
+          exception.getClass().getSimpleName());
     }
+  }
 }
