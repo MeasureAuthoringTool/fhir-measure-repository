@@ -1,0 +1,63 @@
+openapi: 3.0.3
+info:
+  title: FMR starter sample
+  version: 0.1.0
+  description: |
+    Design-first contract. Demonstrates principal-token authentication without
+    implementing domain APIs or FHIR operations. All requests receive an
+    X-Correlation-ID; callers may supply a valid ID.
+servers:
+  - url: http://localhost:8080
+security:
+  - principalToken: []
+paths:
+  /api/principal:
+    get:
+      operationId: getPrincipal
+      summary: Get the verified principal's subject
+      parameters:
+        - $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/parameters/CorrelationId'
+      responses:
+        '200':
+          description: Verified principal.
+          headers:
+            X-Correlation-ID:
+              $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [subject]
+                properties:
+                  subject:
+                    type: string
+                    minLength: 1
+        '401':
+          $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/responses/Problem'
+        '405':
+          description: Unsupported HTTP method.
+          headers:
+            Allow:
+              description: Supported HTTP methods.
+              schema:
+                type: string
+            X-Correlation-ID:
+              $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/headers/CorrelationId'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/schemas/Problem'
+        '500':
+          $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/responses/Problem'
+  /actuator/health:
+    $ref: '../../libs/fmr-service-starter/openapi.yaml#/paths/~1actuator~1health'
+  /actuator/health/liveness:
+    $ref: '../../libs/fmr-service-starter/openapi.yaml#/paths/~1actuator~1health~1liveness'
+  /actuator/health/readiness:
+    $ref: '../../libs/fmr-service-starter/openapi.yaml#/paths/~1actuator~1health~1readiness'
+components:
+  securitySchemes:
+    principalToken:
+      $ref: '../../libs/fmr-service-starter/openapi.yaml#/components/securitySchemes/principalToken'

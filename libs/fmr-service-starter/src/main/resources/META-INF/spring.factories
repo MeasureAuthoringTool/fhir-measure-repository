@@ -1,0 +1,2 @@
+org.springframework.boot.EnvironmentPostProcessor=\
+gov.cms.madie.fhir.starter.FmrEnvironmentPostProcessor
