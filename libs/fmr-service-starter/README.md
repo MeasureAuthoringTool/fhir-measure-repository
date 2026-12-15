@@ -5,6 +5,32 @@ Shared defaults for **servlet Spring MVC services** on Java 21 / Spring Boot
 Boot 4's modular MVC, blocking HTTP client, security, and Actuator starters,
 with Jackson 3 for application JSON.
 
+## Classes explained simply
+
+Think of the starter as a **team that handles the plumbing** so each service
+can focus on its actual job.
+
+| Class | Job |
+| --- | --- |
+| `FmrEnvironmentPostProcessor` | **Sets the default switches before startup.** Turns on JSON logging and health/readiness endpoints, and hides detailed health information. A service can override these defaults. |
+| `FmrServiceProperties` | **Holds the settings.** Remembers which URL prefix counts as FHIR, normally `/fhir`, and the optional local development signing key. Rejects an invalid FHIR prefix. |
+| `FmrServiceAutoConfiguration` | **Assembles the team.** Registers the helpers, configures authentication, makes health checks public, and carries logging context into background work. This makes the starter work automatically. |
+| `CorrelationIdFilter` | **Puts a tracking sticker on incoming requests.** Keeps a valid incoming correlation ID or creates one, makes it available to logs, and includes it in the response. Cleans up afterward so another request does not inherit the sticker. |
+| `CorrelationIdInterceptor` | **Copies the tracking sticker onto outgoing requests.** When this service calls another service through a configured HTTP client, it sends the same correlation ID. |
+| `FmrErrorResponses` | **Writes the error report.** Produces an `OperationOutcome` for FHIR URLs and `problem+json` elsewhere. Does not expose internal exception messages to callers. |
+| `FmrExceptionHandler` | **Catches problems while handling a request.** Logs the failure, uses the appropriate HTTP status, and asks `FmrErrorResponses` to write the response. |
+| `FmrErrorController` | **Handles the web server's error fallback.** If the servlet container routes a failure to `/error`, it uses the same error writer rather than returning a different-looking error page. |
+
+Inside `FmrServiceAutoConfiguration`, the tiny `LocalKeyGuard` class acts as a
+"safety check passed" ticket. The configuration checks that a development key
+is only enabled when `local` is the sole active profile before creating that
+ticket.
+
+Two important things do not have their own custom class: **Spring Boot supplies
+the health endpoints**, and **Spring Security supplies the local JWT verifier**.
+The starter connects and configures them. Without a local key or a
+service-provided verifier, the starter's verification stub rejects every token.
+
 ## Consume and build
 
 Include a service in the root `pom.xml`, inherit the repository parent, and add:
