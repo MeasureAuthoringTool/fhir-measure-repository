@@ -3,6 +3,14 @@ package gov.cms.madie.fhir.starter;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.crypto.MACSigner;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Date;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -37,6 +45,37 @@ class StarterConfigurationTest {
         // then
         assertThatThrownBy(() -> decoder.decode("untrusted"))
                 .isInstanceOf(BadJwtException.class).hasMessageContaining("not configured");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "prod", "test"})
+    void acceptsTheSameDevelopmentSignedTokenLocallyButRejectsItOutsideLocal(String nonLocalProfile) throws Exception {
+        // given
+        String developmentKey = "synthetic-development-key-for-profile-tests";
+        var claims = new JWTClaimsSet.Builder().subject("synthetic-developer")
+                .issuer("fmr-local").audience("fmr-services")
+                .expirationTime(Date.from(Instant.now().plusSeconds(300))).build();
+        var signedToken = new SignedJWT(new JWSHeader(JWSAlgorithm.HS256), claims);
+        signedToken.sign(new MACSigner(developmentKey.getBytes(StandardCharsets.UTF_8)));
+        String token = signedToken.serialize();
+
+        runner.withPropertyValues("spring.profiles.active=local",
+                "fmr.service.local-jwt-secret=" + developmentKey).run(context -> {
+                    // when
+                    var principal = context.getBean(JwtDecoder.class).decode(token);
+
+                    // then
+                    assertThat(principal.getSubject()).isEqualTo("synthetic-developer");
+                });
+
+        runner.withPropertyValues("spring.profiles.active=" + nonLocalProfile).run(context -> {
+            // when
+            var verifier = context.getBean(JwtDecoder.class);
+
+            // then
+            assertThatThrownBy(() -> verifier.decode(token))
+                    .isInstanceOf(BadJwtException.class).hasMessageContaining("not configured");
+        });
     }
 
     @ParameterizedTest

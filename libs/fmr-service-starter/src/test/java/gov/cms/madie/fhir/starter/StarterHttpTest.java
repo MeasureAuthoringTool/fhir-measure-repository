@@ -12,18 +12,22 @@ import com.nimbusds.jose.crypto.MACSigner;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
+import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,6 +40,7 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -58,6 +63,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -173,22 +179,35 @@ class StarterHttpTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/api/failure", "/fhir/failure"})
-    void rendersUnexpectedFailuresWithoutExposingExceptionMessages(String path) throws Exception {
+    void rendersAndLogsUnexpectedFailuresWithTheRequestCorrelationId(
+            String path, CapturedOutput output) throws Exception {
         // given
-        var request = get(path).with(jwt());
+        String correlationId = "failure-" + path.substring(1).replace('/', '-');
+        var request = get(path).with(jwt()).header(CorrelationIdFilter.HEADER, correlationId);
 
         // when
         var response = mvc.perform(request).andReturn().getResponse();
+        String log = output.getOut().lines().filter(line -> line.contains("Request failed with status 500"))
+                .findFirst().orElseThrow();
 
         // then
         assertThat(response.getStatus()).isEqualTo(500);
+        assertThat(response.getHeader(CorrelationIdFilter.HEADER)).isEqualTo(correlationId);
+        assertThat(mapper.readTree(log).path("correlationId").asText()).isEqualTo(correlationId);
         assertThat(response.getContentAsString()).doesNotContain("private implementation detail");
         if (path.startsWith("/fhir")) {
+            assertThat(response.getContentType()).isEqualTo("application/fhir+json");
+            assertThat(mapper.readTree(response.getContentAsString()).path("resourceType").asText())
+                    .isEqualTo("OperationOutcome");
             assertThat(mapper.readTree(response.getContentAsString()).at("/issue/0/code").asText())
                     .isEqualTo("exception");
         } else {
+            assertThat(response.getContentType()).isEqualTo("application/problem+json");
             assertThat(mapper.readTree(response.getContentAsString()).path("status").asInt()).isEqualTo(500);
+            assertThat(mapper.readTree(response.getContentAsString()).path("correlationId").asText())
+                    .isEqualTo(correlationId);
         }
+        assertThat(MDC.get(CorrelationIdFilter.MDC_KEY)).isNull();
     }
 
     @Test
@@ -260,7 +279,49 @@ class StarterHttpTest {
         assertThat(available.getStatus()).isEqualTo(200);
         assertThat(live.getStatus()).isEqualTo(200);
         assertThat(health.getStatus()).isEqualTo(200);
+        for (var response : java.util.List.of(available, live, health)) {
+            assertThat(mapper.readTree(response.getContentAsString()).path("status").asText()).isEqualTo("UP");
+            assertThat(response.getHeader(CorrelationIdFilter.HEADER)).isNotBlank();
+        }
         assertThat(health.getContentAsString()).doesNotContain("components", "details");
+    }
+
+    @Test
+    void propagatesIncomingCorrelationThroughAutoConfiguredHttpClientsWithoutServiceWiring() throws Exception {
+        // given
+        String correlationId = "incoming-to-downstream-123";
+        var receivedIds = new CopyOnWriteArrayList<String>();
+        var downstream = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        downstream.createContext("/echo", exchange -> {
+            try (exchange) {
+                receivedIds.add(exchange.getRequestHeaders().getFirst(CorrelationIdFilter.HEADER));
+                byte[] body = "downstream-ok".getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "text/plain");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            }
+        });
+        downstream.start();
+        String destination = "http://127.0.0.1:" + downstream.getAddress().getPort() + "/echo";
+
+        try {
+            // when
+            var response = mvc.perform(get("/api/downstream").with(jwt())
+                    .param("destination", destination).header(CorrelationIdFilter.HEADER, correlationId))
+                    .andReturn().getResponse();
+
+            // then
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(mapper.readTree(response.getContentAsString()).path("restClient").asText())
+                    .isEqualTo("downstream-ok");
+            assertThat(mapper.readTree(response.getContentAsString()).path("restTemplate").asText())
+                    .isEqualTo("downstream-ok");
+            assertThat(receivedIds).containsExactly(correlationId, correlationId);
+            assertThat(response.getHeader(CorrelationIdFilter.HEADER)).isEqualTo(correlationId);
+            assertThat(MDC.get(CorrelationIdFilter.MDC_KEY)).isNull();
+        } finally {
+            downstream.stop(0);
+        }
     }
 
     @Test
@@ -322,6 +383,16 @@ class StarterHttpTest {
 
     @RestController
     static class TestController {
+        @Autowired RestClient.Builder restClientBuilder;
+        @Autowired RestTemplateBuilder restTemplateBuilder;
+
+        @GetMapping("/api/downstream")
+        Map<String, String> downstream(@RequestParam("destination") URI destination) {
+            String clientBody = restClientBuilder.build().get().uri(destination).retrieve().body(String.class);
+            String templateBody = restTemplateBuilder.build().getForObject(destination, String.class);
+            return Map.of("restClient", clientBody, "restTemplate", templateBody);
+        }
+
         @GetMapping("/api/principal")
         Map<String, String> principal(@AuthenticationPrincipal Jwt principal) {
             LoggerFactory.getLogger(TestController.class).info("Synthetic correlated request");

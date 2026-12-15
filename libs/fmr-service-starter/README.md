@@ -43,6 +43,24 @@ contracts, including external references, using Swagger Parser. These are the
 canonical contracts, not generated output. There is no previous published
 contract to compare against.
 
+## Acceptance coverage
+
+The starter's tests cover these behaviors without service-defined filters,
+security chains, exception handlers, health configuration, or HTTP client
+customizers:
+
+| Acceptance criterion | Tests |
+| --- | --- |
+| Incoming IDs reach downstream HTTP calls and structured logs | `StarterHttpTest.propagatesIncomingCorrelationThroughAutoConfiguredHttpClientsWithoutServiceWiring`, `writesStructuredLogsWithTheRequestCorrelationId` |
+| FHIR and non-FHIR errors preserve and log the ID with the correct response format | `StarterHttpTest.rendersAndLogsUnexpectedFailuresWithTheRequestCorrelationId` |
+| Health and readiness are automatically public and reflect availability | `StarterHttpTest.exposesHealthAndReadinessWithoutAuthenticationAndTracksReadinessState` |
+| A development-signed token works only locally | `StarterConfigurationTest.acceptsTheSameDevelopmentSignedTokenLocallyButRejectsItOutsideLocal`, `StarterHttpTest.authenticatesLocallySignedPrincipalTokens` |
+
+The token test uses the same signed token against local, default, production,
+and test-profile verifiers. Non-local contexts omit the development key and
+reject the token; configuring that key outside exclusively `local` is separately
+verified to fail startup by `refusesDevelopmentKeysOutsideAnExclusivelyLocalProfile`.
+
 ## Operational behavior
 
 | Concern | Default |
