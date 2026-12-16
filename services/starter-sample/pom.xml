@@ -4,9 +4,9 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <parent>
-    <groupId>gov.cms.madie.fhir</groupId>
-    <artifactId>fhir-measure-repository</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <groupId>gov.cms.madie</groupId>
+    <artifactId>fhir-measure-repository-parent</artifactId>
+    <version>0.1.0</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>starter-sample</artifactId>
@@ -14,7 +14,7 @@
 
   <dependencies>
     <dependency>
-      <groupId>gov.cms.madie.fhir</groupId>
+      <groupId>gov.cms.madie</groupId>
       <artifactId>fmr-service-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
@@ -41,6 +41,7 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <version>${spring-boot.version}</version>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
