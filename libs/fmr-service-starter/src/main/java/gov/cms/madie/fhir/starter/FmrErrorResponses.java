@@ -50,7 +50,14 @@ public final class FmrErrorResponses {
                           "code",
                           issueCode(status.value()),
                           "diagnostics",
-                          title))));
+                          title),
+                    Map.of(
+                        "severity",
+                        "information",
+                        "code",
+                        "informational",
+                        "diagnostics",
+                        "correlationId=" + correlationId))));
     }
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, title);
     problem.setTitle(title);
