@@ -7,11 +7,11 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.0.10</version>
+    <version>4.2.0</version>
     <relativePath/>
   </parent>
 
-  <groupId>gov.cms.madie</groupId>
+  <groupId>gov.hhs.cms.fmr</groupId>
   <artifactId>fhir-measure-repository-parent</artifactId>
   <version>0.1.0</version>
   <packaging>pom</packaging>
@@ -21,25 +21,12 @@
     <java.version>21</java.version>
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <spring-boot.version>4.2.0</spring-boot.version>
   </properties>
 
   <modules>
     <module>libs/fmr-service-starter</module>
     <module>services/starter-sample</module>
   </modules>
-
-<!--  <dependencyManagement>-->
-<!--    <dependencies>-->
-<!--      <dependency>-->
-<!--        <groupId>org.springframework.boot</groupId>-->
-<!--        <artifactId>spring-boot-dependencies</artifactId>-->
-<!--        <version>${spring-boot.version}</version>-->
-<!--        <type>pom</type>-->
-<!--        <scope>import</scope>-->
-<!--      </dependency>-->
-<!--    </dependencies>-->
-<!--  </dependencyManagement>-->
 
   <build>
     <plugins>

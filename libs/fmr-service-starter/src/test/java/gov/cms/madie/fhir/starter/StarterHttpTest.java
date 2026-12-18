@@ -40,7 +40,6 @@ import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
-import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -357,11 +356,9 @@ class StarterHttpTest {
 
       // then
       assertThat(response.getStatus()).isEqualTo(200);
-      assertThat(mapper.readTree(response.getContentAsString()).path("restClient").asText())
+      assertThat(mapper.readTree(response.getContentAsString()).path("restClient").asString())
           .isEqualTo("downstream-ok");
-      assertThat(mapper.readTree(response.getContentAsString()).path("restTemplate").asText())
-          .isEqualTo("downstream-ok");
-      assertThat(receivedIds).containsExactly(correlationId, correlationId);
+      assertThat(receivedIds).containsExactly(correlationId);
       assertThat(response.getHeader(CorrelationIdFilter.HEADER)).isEqualTo(correlationId);
       assertThat(MDC.get(CorrelationIdFilter.MDC_KEY)).isNull();
     } finally {
@@ -442,14 +439,12 @@ class StarterHttpTest {
   @RestController
   static class TestController {
     @Autowired RestClient.Builder restClientBuilder;
-    @Autowired RestTemplateBuilder restTemplateBuilder;
 
     @GetMapping("/api/downstream")
     Map<String, String> downstream(@RequestParam("destination") URI destination) {
       String clientBody =
           restClientBuilder.build().get().uri(destination).retrieve().body(String.class);
-      String templateBody = restTemplateBuilder.build().getForObject(destination, String.class);
-      return Map.of("restClient", clientBody, "restTemplate", templateBody);
+      return Map.of("restClient", clientBody);
     }
 
     @GetMapping("/api/principal")

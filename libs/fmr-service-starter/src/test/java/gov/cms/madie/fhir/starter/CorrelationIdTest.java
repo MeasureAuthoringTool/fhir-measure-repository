@@ -13,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.slf4j.MDC;
-import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -92,28 +91,15 @@ class CorrelationIdTest {
         .andExpect(header(CorrelationIdFilter.HEADER, "outbound-123"))
         .andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
     var restClient = builder.build();
-    var restTemplate =
-        new RestTemplateBuilder()
-            .additionalCustomizers(configuration.fmrRestTemplateCustomizer())
-            .build();
-    var restTemplateServer = MockRestServiceServer.bindTo(restTemplate).build();
-    restTemplateServer
-        .expect(requestTo("http://downstream.example/test"))
-        .andExpect(header(CorrelationIdFilter.HEADER, "outbound-123"))
-        .andRespond(withSuccess("ok", MediaType.TEXT_PLAIN));
 
     try (var ignored = MDC.putCloseable(CorrelationIdFilter.MDC_KEY, "outbound-123")) {
       // when
       String clientBody =
           restClient.get().uri("http://downstream.example/test").retrieve().body(String.class);
-      String templateBody =
-          restTemplate.getForObject("http://downstream.example/test", String.class);
 
       // then
       assertThat(clientBody).isEqualTo("ok");
-      assertThat(templateBody).isEqualTo("ok");
       restClientServer.verify();
-      restTemplateServer.verify();
     }
   }
 }
