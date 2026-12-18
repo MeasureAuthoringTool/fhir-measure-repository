@@ -14,9 +14,13 @@ import com.nimbusds.jwt.PlainJWT;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpServer;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import java.io.IOException;
+import java.net.ConnectException;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.SocketTimeoutException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -47,6 +51,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -57,12 +62,16 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -272,6 +281,72 @@ class StarterHttpTest {
   }
 
   @Test
+  void preservesSpringClientErrorDetailsAndIncludesValidationFieldErrors() throws Exception {
+    // given
+    var clientErrorRequest = get("/api/client-error").with(jwt());
+    var validationRequest =
+        post("/api/validated")
+            .with(jwt())
+            .contentType("application/json")
+            .content("{\"name\":\"\"}");
+
+    // when
+    var clientError = mvc.perform(clientErrorRequest).andReturn().getResponse();
+    var validationError = mvc.perform(validationRequest).andReturn().getResponse();
+    JsonNode validationBody = mapper.readTree(validationError.getContentAsString());
+
+    // then
+    assertThat(clientError.getStatus()).isEqualTo(400);
+    assertThat(mapper.readTree(clientError.getContentAsString()).path("detail").asString())
+        .isEqualTo("Please correct the supplied value");
+    assertThat(validationError.getStatus()).isEqualTo(400);
+    assertThat(validationBody.path("errors").get(0).path("field").asString()).isEqualTo("name");
+    assertThat(validationBody.path("errors").get(0).path("message").asString()).isNotBlank();
+  }
+
+  @Test
+  void mapsAnnotatedAndDownstreamFailuresToDistinctGenericResponses() throws Exception {
+    // given
+    var annotatedClientError = get("/api/annotated-client-error").with(jwt());
+    var annotatedServerError = get("/api/annotated-server-error").with(jwt());
+    var downstreamTimeout = get("/api/downstream-timeout").with(jwt());
+    var downstreamUnavailable = get("/api/downstream-unavailable").with(jwt());
+    var downstreamServerError = get("/api/downstream-server-error").with(jwt());
+
+    // when
+    var clientResponse = mvc.perform(annotatedClientError).andReturn().getResponse();
+    var serverResponse = mvc.perform(annotatedServerError).andReturn().getResponse();
+    var timeoutResponse = mvc.perform(downstreamTimeout).andReturn().getResponse();
+    var unavailableResponse = mvc.perform(downstreamUnavailable).andReturn().getResponse();
+    var badGatewayResponse = mvc.perform(downstreamServerError).andReturn().getResponse();
+
+    // then
+    assertThat(clientResponse.getStatus()).isEqualTo(400);
+    assertThat(mapper.readTree(clientResponse.getContentAsString()).path("detail").asString())
+        .isEqualTo("Invalid request from client");
+    assertThat(serverResponse.getStatus()).isEqualTo(500);
+    assertThat(mapper.readTree(serverResponse.getContentAsString()).path("detail").asString())
+        .isEqualTo("Internal Server Error");
+    assertThat(mapper.readTree(serverResponse.getContentAsString()).path("detail").asString())
+        .doesNotContain("private server detail");
+    assertThat(timeoutResponse.getStatus()).isEqualTo(504);
+    assertThat(mapper.readTree(timeoutResponse.getContentAsString()).path("detail").asString())
+        .isEqualTo("Gateway Timeout");
+    assertThat(unavailableResponse.getStatus()).isEqualTo(503);
+    assertThat(mapper.readTree(unavailableResponse.getContentAsString()).path("detail").asString())
+        .isEqualTo("Service Unavailable");
+    assertThat(badGatewayResponse.getStatus()).isEqualTo(502);
+    assertThat(mapper.readTree(badGatewayResponse.getContentAsString()).path("detail").asString())
+        .isEqualTo("Bad Gateway");
+    for (var response :
+        java.util.List.of(
+            serverResponse, timeoutResponse, unavailableResponse, badGatewayResponse)) {
+      assertThat(response.getContentAsString())
+          .doesNotContain("private server detail", "private downstream detail");
+    }
+  }
+
+  @Test
   void preservesTheOriginalFhirPathDuringContainerErrorDispatch() throws Exception {
     // given
     var request =
@@ -453,6 +528,48 @@ class StarterHttpTest {
       return Map.of("subject", principal.getSubject());
     }
 
+    @GetMapping("/api/client-error")
+    void clientError() {
+      throw new ErrorResponseException(
+          HttpStatus.BAD_REQUEST,
+          ProblemDetail.forStatusAndDetail(
+              HttpStatus.BAD_REQUEST, "Please correct the supplied value"),
+          null);
+    }
+
+    @PostMapping("/api/validated")
+    String validated(@Valid @RequestBody ValidatedRequest request) {
+      return request.name();
+    }
+
+    @GetMapping("/api/annotated-client-error")
+    void annotatedClientError() {
+      throw new AnnotatedClientException();
+    }
+
+    @GetMapping("/api/annotated-server-error")
+    void annotatedServerError() {
+      throw new AnnotatedServerException();
+    }
+
+    @GetMapping("/api/downstream-timeout")
+    void downstreamTimeout() {
+      throw new ResourceAccessException(
+          "Downstream request failed", new SocketTimeoutException("private downstream detail"));
+    }
+
+    @GetMapping("/api/downstream-unavailable")
+    void downstreamUnavailable() {
+      throw new ResourceAccessException(
+          "Downstream request failed", new ConnectException("private downstream detail"));
+    }
+
+    @GetMapping("/api/downstream-server-error")
+    void downstreamServerError() {
+      throw new HttpServerErrorException(
+          HttpStatus.INTERNAL_SERVER_ERROR, "private downstream detail");
+    }
+
     @GetMapping({"/api/forbidden", "/fhir/forbidden"})
     @PreAuthorize("hasRole('ADMIN')")
     void forbidden() {}
@@ -471,6 +588,14 @@ class StarterHttpTest {
     Map<String, Object> body(@RequestBody Map<String, Object> body) {
       return body;
     }
+
+    record ValidatedRequest(@NotBlank String name) {}
+
+    @ResponseStatus(value = HttpStatus.BAD_REQUEST, reason = "Invalid request from client")
+    static class AnnotatedClientException extends RuntimeException {}
+
+    @ResponseStatus(value = HttpStatus.INTERNAL_SERVER_ERROR, reason = "private server detail")
+    static class AnnotatedServerException extends RuntimeException {}
 
     @GetMapping("/fhir/conflict")
     void conflict() {

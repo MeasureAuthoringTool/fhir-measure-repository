@@ -97,7 +97,9 @@ components:
       additionalProperties: true
     Problem:
       type: object
-      description: RFC 9457 problem details; exception messages are not returned.
+      description: |
+        RFC 9457 problem details. Client-error detail is supplied by Spring;
+        server-error detail is generic and does not expose exception messages.
       required: [type, title, status, detail, instance]
       properties:
         type:
@@ -113,6 +115,7 @@ components:
           maximum: 599
         detail:
           type: string
+          description: Spring-provided client-error detail or generic server-error detail.
           example: Bad Request
         instance:
           type: string
@@ -120,6 +123,18 @@ components:
           example: /api/principal
         correlationId:
           type: string
+        errors:
+          type: array
+          description: Field validation errors, present when request validation fails.
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
       additionalProperties: true
     OperationOutcome:
       type: object
@@ -172,7 +187,9 @@ components:
           schema:
             $ref: '#/components/schemas/Health'
     Problem:
-      description: Non-FHIR request failure.
+      description: |
+        Non-FHIR request failure. Downstream connection failures use 503, timeouts
+        use 504, and downstream 5xx responses use 502; these details remain generic.
       headers:
         X-Correlation-ID:
           $ref: '#/components/headers/CorrelationId'

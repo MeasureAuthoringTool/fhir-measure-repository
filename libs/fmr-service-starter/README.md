@@ -17,7 +17,7 @@ can focus on its actual job.
 | `FmrServiceAutoConfiguration` | **Assembles the team.** Registers the helpers, configures authentication, makes health checks public, and carries logging context into background work. This makes the starter work automatically. |
 | `CorrelationIdFilter` | **Puts a tracking sticker on incoming requests.** Keeps a valid incoming correlation ID or creates one, makes it available to logs, and includes it in the response. Cleans up afterward so another request does not inherit the sticker. |
 | `CorrelationIdInterceptor` | **Copies the tracking sticker onto outgoing requests.** When this service calls another service through a configured HTTP client, it sends the same correlation ID. |
-| `FmrErrorResponses` | **Writes the error report.** Produces an `OperationOutcome` for FHIR URLs and `problem+json` elsewhere. Does not expose internal exception messages to callers. |
+| `FmrErrorResponses` | **Writes the error report.** Produces an `OperationOutcome` for FHIR URLs and `problem+json` elsewhere. Server-error responses do not expose exception messages. |
 | `FmrExceptionHandler` | **Catches problems while handling a request.** Logs the failure, uses the appropriate HTTP status, and asks `FmrErrorResponses` to write the response. |
 | `FmrErrorController` | **Handles the web server's error fallback.** If the servlet container routes a failure to `/error`, it uses the same error writer rather than returning a different-looking error page. |
 
@@ -108,14 +108,19 @@ gateways must define an explicit allowed-origin policy when needed.
 
 Requests to `/fhir` and its descendants receive an R4 (4.0.1)
 `OperationOutcome` with `application/fhir+json`. Other request errors use RFC
-9457 `application/problem+json`, including HTTP status, reason phrase, request
-path, and correlation ID. Security failures, MVC failures (including malformed
-JSON, missing parameters, unsupported methods, and missing routes), and servlet
-error dispatch use the same rules. Existing HTTP error status and protocol
-headers such as `Allow` are preserved. Unhandled exceptions return 500.
-Exception messages and stack traces are logged server-side, never returned
-to callers. Health responses retain Actuator's native health representation,
-including on 503.
+9457 `application/problem+json`, including HTTP status, detail, request path,
+and correlation ID. For 4xx MVC errors, the detail from Spring's `ProblemDetail`
+is preserved; validation failures also include an `errors` array with each
+field and message. Exceptions annotated with `@ResponseStatus` use the
+annotated status, and use the annotation reason as the detail only for 4xx.
+Downstream connection failures map to 503, timeouts to 504, and downstream 5xx
+responses to 502. 5xx responses retain a generic detail and never expose
+exception messages. Security failures, MVC failures (including malformed JSON,
+missing parameters, unsupported methods, and missing routes), and servlet error
+dispatch use the same format rules. Existing HTTP error status and protocol
+headers such as `Allow` are preserved. Exception messages and stack traces are
+logged server-side. Health responses retain Actuator's native health
+representation, including on 503.
 
 Configure another FHIR route prefix with `fmr.service.fhir-base-path=/r4`
 (absolute path, no trailing slash; classification ignores the context path).

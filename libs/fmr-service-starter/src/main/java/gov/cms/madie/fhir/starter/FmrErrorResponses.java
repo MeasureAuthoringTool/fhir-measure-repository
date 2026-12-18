@@ -51,13 +51,13 @@ public final class FmrErrorResponses {
                           issueCode(status.value()),
                           "diagnostics",
                           title),
-                    Map.of(
-                        "severity",
-                        "information",
-                        "code",
-                        "informational",
-                        "diagnostics",
-                        "correlationId=" + correlationId))));
+                      Map.of(
+                          "severity",
+                          "information",
+                          "code",
+                          "informational",
+                          "diagnostics",
+                          "correlationId=" + correlationId))));
     }
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, title);
     problem.setTitle(title);
