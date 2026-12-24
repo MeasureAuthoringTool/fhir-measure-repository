@@ -11,6 +11,7 @@
 
   <modules>
     <module>services/identity-service</module>
+    <module>services/registry-service</module>
   </modules>
 
   <properties>

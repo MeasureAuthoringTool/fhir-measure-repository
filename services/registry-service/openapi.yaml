@@ -1,0 +1,47 @@
+openapi: 3.0.3
+info:
+  title: FMR Registry Service API
+  version: 0.1.0
+  description: Initial contract for the Registry Service. Registry workflows are not yet implemented.
+servers:
+  - url: /
+security: []
+paths:
+  /actuator/health:
+    get:
+      operationId: getHealth
+      summary: Report service and MongoDB health
+      responses:
+        '200':
+          description: The service is healthy or has an unknown health status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The service is down or out of service, including when MongoDB is unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+            application/vnd.spring-boot.actuator.v3+json:
+              schema:
+                $ref: '#/components/schemas/Health'
+components:
+  schemas:
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Aggregated Spring Boot health status.
+        groups:
+          type: array
+          description: Available health groups, when exposed.
+          items:
+            type: string

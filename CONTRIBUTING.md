@@ -23,7 +23,7 @@ make build-and-test
 ```
 
 This runs `mvn verify` for the root Maven reactor, building and testing its
-registered Java modules, including the identity service.
+registered Java modules, including the identity and registry services.
 
 Java modules should inherit from the root `fhir-measure-repository-parent` POM
 and be listed by relative path in its `<modules>` element. The parent imports
