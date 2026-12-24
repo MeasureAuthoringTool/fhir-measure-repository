@@ -23,8 +23,7 @@ make build-and-test
 ```
 
 This runs `mvn verify` for the root Maven reactor, building and testing its
-registered Java modules. There are no Java modules in the repository yet. The
-scan service is not part of this command.
+registered Java modules, including the identity and registry services.
 
 Java modules should inherit from the root `fhir-measure-repository-parent` POM
 and be listed by relative path in its `<modules>` element. The parent imports
@@ -45,6 +44,7 @@ can be released independently. For a module directly under `services/` or
 Declare the module's own `<version>` outside its `<parent>` element.
 
 ## Reporting issues
+
 
 Report application bugs and feature requests in the
 [MADiE application support tracker](https://oncprojectracking.healthit.gov/support/projects/MADIE/summary),

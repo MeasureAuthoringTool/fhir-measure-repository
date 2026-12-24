@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: registry-service
+  mongodb:
+    uri: ${REGISTRY_MONGODB_URI:mongodb://localhost:27017}
+    database: fmrRegistry
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
