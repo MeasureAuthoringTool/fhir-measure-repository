@@ -1,0 +1,22 @@
+server:
+  port: 8182
+
+spring:
+  application:
+    name: registry-service
+  mongodb:
+    uri: ${REGISTRY_MONGODB_URI:mongodb://${DBUSER}:${DBPASS}@localhost:27017/fmrRegistry?authSource=admin&maxPoolSize=50&connectTimeoutMS=2000&serverSelectionTimeoutMS=2000}
+    database: fmrRegistry
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    org.mongodb.driver.client: WARN

@@ -38,7 +38,7 @@ Include a service in the root `pom.xml`, inherit the repository parent, and add:
 ```xml
 <dependencies>
   <dependency>
-    <groupId>gov.cms.madie.fhir</groupId>
+    <groupId>gov.hhs.cms.fmr</groupId>
     <artifactId>fmr-service-starter</artifactId>
     <version>${project.version}</version>
   </dependency>

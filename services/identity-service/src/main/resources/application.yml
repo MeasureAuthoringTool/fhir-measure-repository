@@ -1,0 +1,22 @@
+server:
+  port: 8181
+
+spring:
+  application:
+    name: identity-service
+  mongodb:
+    uri: ${IDENTITY_MONGODB_URI:mongodb://${DBUSER}:${DBPASS}@localhost:27017/fmrIdentity?authSource=admin&maxPoolSize=50&connectTimeoutMS=2000&serverSelectionTimeoutMS=2000}
+    database: fmrIdentity
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    org.mongodb.driver.client: WARN

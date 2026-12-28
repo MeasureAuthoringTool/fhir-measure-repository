@@ -1,4 +1,7 @@
-.PHONY: build-and-test
+.PHONY: build-and-test format
 
 build-and-test:
-	mvn verify
+	./mvnw verify
+
+format:
+	./mvnw fmt:format
