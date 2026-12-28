@@ -1,0 +1,7 @@
+spring:
+  application:
+    name: starter-sample
+
+server:
+  port: ${PORT:8080}
+  shutdown: graceful
