@@ -5,7 +5,7 @@ exposes an Actuator health endpoint.
 
 ## Prerequisites
 
-- JDK 21 and Maven 3.9 or later
+- JDK 21 (the included Maven Wrapper does not require a separate Maven installation)
 - A reachable MongoDB instance
 
 ## Build and run
@@ -13,8 +13,8 @@ exposes an Actuator health endpoint.
 From the repository root:
 
 ```sh
-mvn -pl services/registry-service -am verify
-mvn -pl services/registry-service spring-boot:run
+./mvnw -pl services/registry-service -am verify
+./mvnw -pl services/registry-service spring-boot:run
 ```
 
 The service connects to the `fmrRegistry` database at `localhost:27017` by

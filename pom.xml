@@ -20,6 +20,8 @@
   <modules>
     <module>services/identity-service</module>
     <module>services/registry-service</module>
+    <module>libs/fmr-service-starter</module>
+    <module>services/starter-sample</module>
   </modules>
 
   <properties>
@@ -27,11 +29,6 @@
     <maven.compiler.release>${java.version}</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
-
-  <modules>
-    <module>libs/fmr-service-starter</module>
-    <module>services/starter-sample</module>
-  </modules>
 
   <build>
     <plugins>

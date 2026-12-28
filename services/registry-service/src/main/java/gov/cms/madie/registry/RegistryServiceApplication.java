@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 public class RegistryServiceApplication {
 
-    public static void main(String[] args) {
-        SpringApplication.run(RegistryServiceApplication.class, args);
-    }
+  public static void main(String[] args) {
+    SpringApplication.run(RegistryServiceApplication.class, args);
+  }
 }

@@ -5,7 +5,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>gov.cms.madie</groupId>
+    <groupId>gov.hhs.cms.fmr</groupId>
     <artifactId>fhir-measure-repository-parent</artifactId>
     <version>0.1.0</version>
     <relativePath>../../pom.xml</relativePath>
@@ -45,7 +45,6 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
-        <version>${spring-boot.version}</version>
         <executions>
           <execution>
             <goals>
