@@ -45,7 +45,6 @@ Declare the module's own `<version>` outside its `<parent>` element.
 
 ## Reporting issues
 
-
 Report application bugs and feature requests in the
 [MADiE application support tracker](https://oncprojectracking.healthit.gov/support/projects/MADIE/summary),
 not in GitHub Issues. Filing development tickets in CMS Jira is restricted to
