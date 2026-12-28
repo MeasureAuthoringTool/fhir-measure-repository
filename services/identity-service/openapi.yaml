@@ -12,24 +12,24 @@ paths:
       operationId: getHealth
       summary: Report service and MongoDB health
       responses:
-        '200':
+        "200":
           description: The service is healthy or has an unknown health status.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Health'
+                $ref: "#/components/schemas/Health"
             application/vnd.spring-boot.actuator.v3+json:
               schema:
-                $ref: '#/components/schemas/Health'
-        '503':
+                $ref: "#/components/schemas/Health"
+        "503":
           description: The service is down or out of service, including when MongoDB is unavailable.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Health'
+                $ref: "#/components/schemas/Health"
             application/vnd.spring-boot.actuator.v3+json:
               schema:
-                $ref: '#/components/schemas/Health'
+                $ref: "#/components/schemas/Health"
 components:
   schemas:
     Health:
