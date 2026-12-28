@@ -16,3 +16,7 @@ management:
   endpoint:
     health:
       show-details: never
+
+logging:
+  level:
+    org.mongodb.driver.client: WARN
